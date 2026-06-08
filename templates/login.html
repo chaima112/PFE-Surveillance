@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Forteresse Virtuelle - Monitoring Pro</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --accent-blue: #58a6ff;
+            --accent-green: #238636;
+            --accent-red: #da3633;
+            --text-main: #c9d1d9;
+            --border: #30363d;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .navbar {
+            background: var(--card-bg);
+            padding: 0.8rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .nav-left { display: flex; align-items: center; gap: 2rem; }
+        .nav-brand { font-size: 1.1rem; font-weight: bold; }
+        .nav-tabs { display: flex; gap: 0.5rem; }
+        .tab-btn {
+            padding: 6px 16px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #8b949e;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover { color: var(--text-main); background: #21262d; }
+        .tab-btn.active {
+            background: #21262d;
+            color: var(--accent-blue);
+            border-color: var(--accent-blue);
+        }
+        .nav-right { display: flex; align-items: center; gap: 15px; }
+        .nav-user { color: #8b949e; font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+        .btn-logout {
+            background: rgba(218,54,51,0.15);
+            color: #f85149;
+            border: 1px solid #da3633;
+            padding: 6px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .btn-logout:hover { background: rgba(218,54,51,0.3); color: #ff6b6b; }
+        .page { display: none; flex: 1; overflow: hidden; }
+        .page.active { display: flex; flex-direction: column; }
+        .main-container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            flex: 1;
+            overflow: hidden;
+        }
+        .video-section {
+            background: #000;
+            border-radius: 15px;
+            border: 2px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-feed { width: 100%; max-height: 100%; object-fit: contain; }
+        .sidebar { display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .card h3 { margin-bottom: 12px; font-size: 0.95rem; color: #8b949e; }
+        .status-badge {
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .safe { background: rgba(35,134,54,0.2); color: #3fb950; border: 1px solid #238636; }
+        .danger { background: rgba(218,54,51,0.2); color: #f85149; border: 1px solid #da3633; animation: pulse 1s infinite; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .stat-item { background: #0d1117; padding: 10px; border-radius: 8px; text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--accent-blue); display: block; }
+        .stat-label { font-size: 0.75rem; color: #8b949e; }
+        .capture-preview { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid #444; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(218,54,51,0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(218,54,51,0); }
+            100% { box-shadow: 0 0 0 0 rgba(218,54,51,0); }
+        }
+        .analytics-container {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .analytics-top { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; }
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .kpi-value { font-size: 2.2rem; font-weight: bold; color: var(--accent-blue); }
+        .kpi-label { font-size: 0.8rem; color: #8b949e; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+        .kpi-card.green .kpi-value { color: #3fb950; }
+        .kpi-card.red .kpi-value { color: #f85149; }
+        .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .chart-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .chart-card h3 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .chart-card canvas { max-height: 220px; }
+        .table-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .table-card h3 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th {
+            background: #0d1117;
+            color: #8b949e;
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        td { padding: 10px 12px; border-bottom: 1px solid #21262d; color: var(--text-main); }
+        tbody tr { cursor: pointer; transition: background 0.15s; }
+        tbody tr:hover td { background: #21262d; }
+        .conf-badge { padding: 3px 8px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; }
+        .conf-high { background: rgba(218,54,51,0.2); color: #f85149; }
+        .conf-mid  { background: rgba(230,162,56,0.2); color: #e6a238; }
+        .conf-low  { background: rgba(35,134,54,0.2); color: #3fb950; }
+        .refresh-btn {
+            background: #21262d;
+            border: 1px solid var(--border);
+            color: var(--accent-blue);
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            float: right;
+        }
+        .refresh-btn:hover { background: #30363d; }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-img { max-width: 80vw; max-height: 75vh; border-radius: 12px; border: 2px solid var(--accent-blue); object-fit: contain; }
+        .modal-info { color: #8b949e; font-size: 0.9rem; text-align: center; }
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 28px;
+            font-size: 2rem;
+            color: #8b949e;
+            cursor: pointer;
+            background: none;
+            border: none;
+            line-height: 1;
+        }
+        .modal-close:hover { color: white; }
+        .data-table { width: 100%; border-collapse: collapse; background: var(--card-bg); border-radius: 12px; overflow: hidden; }
+        .data-table th, .data-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        .data-table th { background: #0d1117; color: #8b949e; font-weight: 600; }
+        .btn-small {
+            background: #21262d;
+            border: 1px solid var(--border);
+            color: var(--accent-blue);
+            padding: 5px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+        .btn-danger { background: rgba(218,54,51,0.2); border-color: #da3633; color: #f85149; }
+        .tab-content { padding: 20px; height: 100%; overflow-y: auto; }
+        .tab-header {
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        /* Statut badge pannes */
+        .statut-actif { color: #f85149; font-weight: bold; }
+        .statut-resolu { color: #3fb950; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<!-- Modal image -->
+<div class="modal-overlay" id="imgModal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <img class="modal-img" id="modalImg" src="" alt="Capture">
+    <div class="modal-info" id="modalInfo"></div>
+</div>
+
+<nav class="navbar">
+    <div class="nav-left">
+        <div class="nav-brand">
+            <i class="fas fa-shield-halved" style="color: var(--accent-blue);"></i>
+            Système de Surveillance
+        </div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="showPage('surveillance', this)"><i class="fas fa-video"></i> Surveillance</button>
+            <button class="tab-btn" onclick="showPage('analytique', this)"><i class="fas fa-chart-line"></i> Analytique</button>
+            <button class="tab-btn" onclick="showPage('historique', this)"><i class="fas fa-database"></i> Historique SQLite</button>
+            <button class="tab-btn" onclick="showPage('dlq', this)"><i class="fas fa-exclamation-triangle"></i> Dead Letter Queue</button>
+            <button class="tab-btn" onclick="showPage('pannes', this)"><i class="fas fa-triangle-exclamation"></i> Pannes</button>
+        </div>
+    </div>
+    <div class="nav-right">
+        <div id="clock" style="color: #8b949e; font-size: 0.9rem;"></div>
+        <div class="nav-user"><i class="fas fa-user-shield"></i><span>Admin</span></div>
+        <a href="/logout" class="btn-logout"><i class="fas fa-right-from-bracket"></i> Déconnexion</a>
+    </div>
+</nav>
+
+<!-- PAGE SURVEILLANCE -->
+<div id="page-surveillance" class="page active">
+    <div class="main-container">
+        <div class="video-section">
+            <img src="/video_feed" class="video-feed" alt="Flux vidéo">
+        </div>
+        <div class="sidebar">
+            <div class="card">
+                <h3><i class="fas fa-tower-broadcast"></i> État du Système</h3>
+                <div id="status-badge" class="status-badge safe"><i class="fas fa-check-circle"></i><span id="status-text">SÉCURISÉ</span></div>
+                <div class="stat-grid">
+                    <div class="stat-item"><span class="stat-label">DÉTECTIONS</span><span id="total-count" class="stat-value">0</span></div>
+                    <div class="stat-item"><span class="stat-label">CONFIANCE</span><span id="conf-score" class="stat-value">0%</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-clock-rotate-left"></i> Dernière Activité</h3>
+                <p id="last-time" style="font-family: monospace; color: var(--accent-blue);">-</p>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-camera"></i> Dernière Capture</h3>
+                <img id="last-capture" src="" class="capture-preview" style="display: none;">
+                <p id="no-capture" style="color: #484f58; font-style: italic;">Aucune capture disponible</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PAGE ANALYTIQUE -->
+<div id="page-analytique" class="page">
+    <div class="analytics-container">
+        <div class="analytics-top">
+            <div class="kpi-card"><div class="kpi-value" id="kpi-total">-</div><div class="kpi-label">Total Alertes</div></div>
+            <div class="kpi-card"><div class="kpi-value" id="kpi-today" style="color:#58a6ff;">-</div><div class="kpi-label">Aujourd'hui</div></div>
+            <div class="kpi-card"><div class="kpi-value" id="kpi-week" style="color:#a371f7;">-</div><div class="kpi-label">Cette Semaine</div></div>
+            <div class="kpi-card green"><div class="kpi-value" id="kpi-conf">-</div><div class="kpi-label">Confiance Moyenne</div></div>
+            <div class="kpi-card red"><div class="kpi-value" id="kpi-last">-</div><div class="kpi-label">Dernière Alerte</div></div>
+        </div>
+        <div class="charts-row">
+            <div class="chart-card"><h3><i class="fas fa-chart-line"></i> Alertes par Heure</h3><canvas id="chartTime"></canvas></div>
+            <div class="chart-card"><h3><i class="fas fa-chart-bar"></i> Alertes par Device</h3><canvas id="chartDevice"></canvas></div>
+        </div>
+        <div class="table-card">
+            <h3><i class="fas fa-list"></i> Historique des Alertes <button class="refresh-btn" onclick="loadAnalytics()"><i class="fas fa-rotate-right"></i> Actualiser</button></h3>
+            <table>
+                <thead><tr><th>#</th><th>Timestamp</th><th>Device</th><th>Objet</th><th>Confiance</th><th>Capture</th></tr></thead>
+                <tbody id="alerts-table"><tr><td colspan="6" style="text-align:center;">Chargement...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- PAGE HISTORIQUE SQLITE -->
+<div id="page-historique" class="page">
+    <div class="tab-content">
+        <div class="tab-header">
+            <h3><i class="fas fa-database"></i> 📋 Historique des alertes (SQLite)</h3>
+            <button class="refresh-btn" onclick="loadHistorique()"><i class="fas fa-rotate-right"></i> Actualiser</button>
+        </div>
+        <table class="data-table">
+            <thead><tr><th>ID</th><th>Timestamp</th><th>Device</th><th>Objet</th><th>Confiance</th><th>Image</th></tr></thead>
+            <tbody id="tbody-historique"><tr><td colspan="6" style="text-align:center;">Chargement...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- PAGE DEAD LETTER QUEUE -->
+<div id="page-dlq" class="page">
+    <div class="tab-content">
+        <div class="tab-header">
+            <h3><i class="fas fa-exclamation-triangle"></i> ⚠️ Dead Letter Queue (messages en erreur)</h3>
+            <button class="refresh-btn" onclick="loadDLQ()"><i class="fas fa-rotate-right"></i> Actualiser</button>
+        </div>
+        <table class="data-table">
+            <thead><tr><th>Timestamp</th><th>Device</th><th>Erreur</th><th>Action</th></tr></thead>
+            <tbody id="tbody-dlq"><tr><td colspan="4" style="text-align:center;">Chargement...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- PAGE PANNES -->
+<div id="page-pannes" class="page">
+    <div class="tab-content">
+        <div class="tab-header">
+            <h3><i class="fas fa-triangle-exclamation"></i> ⚠️ Pannes Système</h3>
+            <button class="refresh-btn" onclick="loadPannes()"><i class="fas fa-rotate-right"></i> Actualiser</button>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Timestamp</th>
+                    <th>Type</th>
+                    <th>Source</th>
+                    <th>Description</th>
+                    <th>Statut</th>
+                </tr>
+            </thead>
+            <tbody id="tbody-pannes">
+                <tr><td colspan="6" style="text-align:center;">Chargement...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    function updateClock() {
+        document.getElementById('clock').innerText = new Date().toLocaleString('fr-FR');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    let chartTime = null, chartDevice = null;
+
+    function showPage(pageId, btn) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('page-' + pageId).classList.add('active');
+        btn.classList.add('active');
+        if (pageId === 'analytique') loadAnalytics();
+        else if (pageId === 'historique') loadHistorique();
+        else if (pageId === 'dlq') loadDLQ();
+        else if (pageId === 'pannes') loadPannes();
+    }
+
+    // Surveillance temps réel
+    setInterval(function() {
+        fetch('/get_status').then(r => r.json()).then(data => {
+            document.getElementById('total-count').innerText = data.total;
+            document.getElementById('last-time').innerText = data.time;
+            document.getElementById('conf-score').innerText = data.score + '%';
+            const badge = document.getElementById('status-badge');
+            const stext = document.getElementById('status-text');
+            const captureImg = document.getElementById('last-capture');
+            const noCap = document.getElementById('no-capture');
+            if (data.movement) {
+                badge.className = "status-badge danger";
+                stext.innerText = "INTRUSION DÉTECTÉE";
+                captureImg.src = "/static/captures/latest.jpg?t=" + Date.now();
+                captureImg.style.display = "block";
+                noCap.style.display = "none";
+            } else {
+                badge.className = "status-badge safe";
+                stext.innerText = "SÉCURISÉ";
+            }
+        }).catch(() => {});
+    }, 500);
+
+    // Analytique
+    function loadAnalytics() {
+        fetch('/api/historique').then(r => r.json()).then(data => {
+            if (!data.length) return;
+            document.getElementById('kpi-total').innerText = data.length;
+            const avgConf = (data.reduce((s, a) => s + a.confidence, 0) / data.length * 100).toFixed(0) + '%';
+            document.getElementById('kpi-conf').innerText = avgConf;
+            document.getElementById('kpi-last').innerText = data[0].timestamp.slice(11, 16);
+            const today = new Date().toISOString().slice(0, 10);
+            document.getElementById('kpi-today').innerText = data.filter(a => a.timestamp.slice(0, 10) === today).length;
+            const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
+            document.getElementById('kpi-week').innerText = data.filter(a => new Date(a.timestamp) >= weekAgo).length;
+
+            const byHour = {};
+            data.forEach(a => { const h = a.timestamp.slice(11, 13) + 'h'; byHour[h] = (byHour[h] || 0) + 1; });
+            const hours = Object.keys(byHour).sort();
+            if (chartTime) chartTime.destroy();
+            chartTime = new Chart(document.getElementById('chartTime'), {
+                type: 'line',
+                data: { labels: hours, datasets: [{ label: 'Alertes', data: hours.map(h => byHour[h]), borderColor: '#58a6ff', backgroundColor: 'rgba(88,166,255,0.1)', fill: true, tension: 0.4 }] },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } }, y: { ticks: { color: '#8b949e', stepSize: 1 }, grid: { color: '#21262d' } } } }
+            });
+
+            const byDevice = {};
+            data.forEach(a => { byDevice[a.device_id] = (byDevice[a.device_id] || 0) + 1; });
+            const devices = Object.keys(byDevice);
+            if (chartDevice) chartDevice.destroy();
+            chartDevice = new Chart(document.getElementById('chartDevice'), {
+                type: 'bar',
+                data: { labels: devices, datasets: [{ label: 'Alertes', data: devices.map(d => byDevice[d]), backgroundColor: 'rgba(63,185,80,0.7)', borderColor: '#3fb950', borderRadius: 6 }] },
+                options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } }, y: { ticks: { color: '#8b949e', stepSize: 1 }, grid: { color: '#21262d' } } } }
+            });
+
+            const tbody = document.getElementById('alerts-table');
+            tbody.innerHTML = data.slice(0, 50).map(a => {
+                const conf = a.confidence * 100;
+                const cls = conf >= 80 ? 'conf-high' : conf >= 60 ? 'conf-mid' : 'conf-low';
+                return `<tr onclick="openModalFromRow('${a.image_url}', '${a.timestamp} — ${a.device_id} — ${a.objet}')">
+                    <td>${a.id}</td><td style="font-family:monospace;">${a.timestamp}</td>
+                    <td><i class="fas fa-camera" style="color:var(--accent-blue);margin-right:6px;"></i>${a.device_id}</td>
+                    <td>${a.objet}</td>
+                    <td><span class="conf-badge ${cls}">${conf.toFixed(0)}%</span></td>
+                    <td>${a.image_url ? '<i class="fas fa-image" style="color:var(--accent-blue);"></i>' : '<span style="color:#484f58;">—</span>'}</td>
+                </tr>`;
+            }).join('');
+        }).catch(() => {
+            document.getElementById('alerts-table').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur de chargement</td></tr>';
+        });
+    }
+
+    function openModalFromRow(imageUrl, info) {
+        if (imageUrl && imageUrl !== 'None' && imageUrl !== '') {
+            document.getElementById('modalImg').src = imageUrl;
+            document.getElementById('modalInfo').innerText = info;
+            document.getElementById('imgModal').classList.add('open');
+        }
+    }
+    function closeModal() { document.getElementById('imgModal').classList.remove('open'); }
+
+    // Historique SQLite
+    async function loadHistorique() {
+        try {
+            const data = await fetch('/api/historique').then(r => r.json());
+            const tbody = document.getElementById('tbody-historique');
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Aucune alerte</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(row => {
+                const confPct = (row.confidence * 100).toFixed(1);
+                const color = confPct >= 90 ? '#E24B4A' : confPct >= 70 ? '#EF9F27' : '#3B6D11';
+                return `<tr>
+                    <td style="text-align:center">${row.id}</td>
+                    <td>${row.timestamp}</td>
+                    <td style="text-align:center">${row.device_id}</td>
+                    <td style="text-align:center"><span style="background:#1f2937;padding:3px 8px;border-radius:4px">${row.objet}</span></td>
+                    <td style="text-align:center;color:${color};font-weight:bold">${confPct}%</td>
+                    <td style="text-align:center"><a href="${row.image_url}" target="_blank" style="color:#4F81BD">📷 Voir</a></td>
+                </tr>`;
+            }).join('');
+        } catch(e) {
+            document.getElementById('tbody-historique').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
+        }
+    }
+
+    // Dead Letter Queue
+    async function loadDLQ() {
+        try {
+            const data = await fetch('/api/dlq').then(r => r.json());
+            const tbody = document.getElementById('tbody-dlq');
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#3fb950;">✅ Aucun message en erreur</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(row => `
+                <tr>
+                    <td>${row.timestamp}</td>
+                    <td style="text-align:center">${row.device_id}</td>
+                    <td style="color:#E24B4A">${row.description}</td>
+                    <td style="text-align:center"><button class="btn-small btn-danger" onclick="deleteDLQ('${row.RowKey}')">🗑️ Supprimer</button></td>
+                </tr>
+            `).join('');
+        } catch(e) {
+            document.getElementById('tbody-dlq').innerHTML = '<tr><td colspan="4" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
+        }
+    }
+
+    async function deleteDLQ(rowKey) {
+        if (!confirm('Supprimer ce message de la Dead Letter Queue ?')) return;
+        await fetch(`/api/dlq/${rowKey}`, { method: 'DELETE' });
+        loadDLQ();
+    }
+
+    // Pannes
+    async function loadPannes() {
+        try {
+            const data = await fetch('/api/pannes').then(r => r.json());
+            const tbody = document.getElementById('tbody-pannes');
+            if (!data.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#3fb950;">✅ Aucune panne enregistrée</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(row => `
+                <tr>
+                    <td style="text-align:center">${row.id}</td>
+                    <td style="font-family:monospace;">${row.timestamp}</td>
+                    <td><span style="background:#1f2937;padding:3px 8px;border-radius:4px;">${row.type}</span></td>
+                    <td>${row.source}</td>
+                    <td style="color:#8b949e;font-size:0.85rem;">${row.description || '-'}</td>
+                    <td><span class="${row.statut === 'actif' ? 'statut-actif' : 'statut-resolu'}">${row.statut === 'actif' ? '🔴 Actif' : '✅ Résolu'}</span></td>
+                </tr>
+            `).join('');
+        } catch(e) {
+            document.getElementById('tbody-pannes').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
+        }
+    }
+
+    // Rafraîchissement auto toutes les 30s
+    setInterval(() => {
+        const activePage = document.querySelector('.page.active').id;
+        if (activePage === 'page-historique') loadHistorique();
+        if (activePage === 'page-dlq') loadDLQ();
+        if (activePage === 'page-analytique') loadAnalytics();
+        if (activePage === 'page-pannes') loadPannes();
+    }, 30000);
+</script>
+</body>
+</html>

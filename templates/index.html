@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Forteresse Virtuelle - Monitoring Pro</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --accent-blue: #58a6ff;
+            --accent-green: #238636;
+            --accent-red: #da3633;
+            --text-main: #c9d1d9;
+            --border: #30363d;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .navbar {
+            background: var(--card-bg);
+            padding: 0.8rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .nav-left { display: flex; align-items: center; gap: 2rem; }
+        .nav-brand { font-size: 1.1rem; font-weight: bold; }
+        .nav-tabs { display: flex; gap: 0.5rem; }
+        .tab-btn {
+            padding: 6px 16px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #8b949e;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .tab-btn:hover { color: var(--text-main); background: #21262d; }
+        .tab-btn.active {
+            background: #21262d;
+            color: var(--accent-blue);
+            border-color: var(--accent-blue);
+        }
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .nav-user {
+            color: #8b949e;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-logout {
+            background: rgba(218,54,51,0.15);
+            color: #f85149;
+            border: 1px solid #da3633;
+            padding: 6px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .btn-logout:hover {
+            background: rgba(218,54,51,0.3);
+            color: #ff6b6b;
+        }
+        .page { display: none; flex: 1; overflow: hidden; }
+        .page.active { display: flex; flex-direction: column; }
+
+        /* PAGE 1 */
+        .main-container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+            padding: 20px;
+            flex: 1;
+            overflow: hidden;
+        }
+        .video-section {
+            background: #000;
+            border-radius: 15px;
+            border: 2px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-feed { width: 100%; max-height: 100%; object-fit: contain; }
+        .sidebar { display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .card h3 { margin-bottom: 12px; font-size: 0.95rem; color: #8b949e; }
+        .status-badge {
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .safe { background: rgba(35,134,54,0.2); color: #3fb950; border: 1px solid #238636; }
+        .danger { background: rgba(218,54,51,0.2); color: #f85149; border: 1px solid #da3633; animation: pulse 1s infinite; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .stat-item { background: #0d1117; padding: 10px; border-radius: 8px; text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--accent-blue); display: block; }
+        .stat-label { font-size: 0.75rem; color: #8b949e; }
+        .capture-preview { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid #444; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(218,54,51,0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(218,54,51,0); }
+            100% { box-shadow: 0 0 0 0 rgba(218,54,51,0); }
+        }
+
+        /* PAGE 2 */
+        .analytics-container {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .analytics-top {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .kpi-value { font-size: 2.2rem; font-weight: bold; color: var(--accent-blue); }
+        .kpi-label { font-size: 0.8rem; color: #8b949e; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+        .kpi-card.green .kpi-value { color: #3fb950; }
+        .kpi-card.red .kpi-value { color: #f85149; }
+        .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .chart-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .chart-card h3 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .chart-card canvas { max-height: 220px; }
+        .table-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .table-card h3 { font-size: 0.9rem; color: #8b949e; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th {
+            background: #0d1117;
+            color: #8b949e;
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        td { padding: 10px 12px; border-bottom: 1px solid #21262d; color: var(--text-main); }
+        tbody tr { cursor: pointer; transition: background 0.15s; }
+        tbody tr:hover td { background: #21262d; }
+        tbody tr.selected td { background: #1c2c3e; border-left: 3px solid var(--accent-blue); }
+        .conf-badge { padding: 3px 8px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; }
+        .conf-high { background: rgba(218,54,51,0.2); color: #f85149; }
+        .conf-mid  { background: rgba(230,162,56,0.2); color: #e6a238; }
+        .conf-low  { background: rgba(35,134,54,0.2); color: #3fb950; }
+        .refresh-btn {
+            background: #21262d;
+            border: 1px solid var(--border);
+            color: var(--accent-blue);
+            padding: 6px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            float: right;
+        }
+        .refresh-btn:hover { background: #30363d; }
+
+        /* IMAGE MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-img {
+            max-width: 80vw;
+            max-height: 75vh;
+            border-radius: 12px;
+            border: 2px solid var(--accent-blue);
+            object-fit: contain;
+        }
+        .modal-info {
+            color: #8b949e;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 28px;
+            font-size: 2rem;
+            color: #8b949e;
+            cursor: pointer;
+            background: none;
+            border: none;
+            line-height: 1;
+        }
+        .modal-close:hover { color: white; }
+    </style>
+</head>
+<body>
+
+<!-- IMAGE MODAL -->
+<div class="modal-overlay" id="imgModal" onclick="closeModal(event)">
+    <button class="modal-close" onclick="document.getElementById('imgModal').classList.remove('open')">×</button>
+    <img class="modal-img" id="modalImg" src="" alt="Capture">
+    <div class="modal-info" id="modalInfo"></div>
+</div>
+
+<nav class="navbar">
+    <div class="nav-left">
+        <div class="nav-brand">
+            <i class="fas fa-shield-halved" style="color: var(--accent-blue);"></i>
+            Système de Surveillance
+        </div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="showPage('surveillance', this)">
+                <i class="fas fa-video"></i> Surveillance
+            </button>
+            <button class="tab-btn" onclick="showPage('analytique', this)">
+                <i class="fas fa-chart-line"></i> Analytique
+            </button>
+        </div>
+    </div>
+
+    <!-- ✅ RIGHT SIDE: clock + user + logout -->
+    <div class="nav-right">
+        <div id="clock" style="color: #8b949e; font-size: 0.9rem;"></div>
+        <div class="nav-user">
+            <i class="fas fa-user-shield"></i>
+            <span>Admin</span>
+        </div>
+        <a href="/logout" class="btn-logout">
+            <i class="fas fa-right-from-bracket"></i>
+            Déconnexion
+        </a>
+    </div>
+</nav>
+
+<!-- PAGE 1: SURVEILLANCE -->
+<div id="page-surveillance" class="page active">
+    <div class="main-container">
+        <div class="video-section">
+            <img src="/video_feed" class="video-feed">
+        </div>
+        <div class="sidebar">
+            <div class="card">
+                <h3><i class="fas fa-tower-broadcast"></i> État du Système</h3>
+                <div id="status-badge" class="status-badge safe">
+                    <i class="fas fa-check-circle"></i>
+                    <span id="status-text">SÉCURISÉ</span>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat-item">
+                        <span class="stat-label">DÉTECTIONS</span>
+                        <span id="total-count" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">CONFIANCE</span>
+                        <span id="conf-score" class="stat-value">0%</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-clock-rotate-left"></i> Dernière Activité</h3>
+                <p id="last-time" style="font-family: monospace; color: var(--accent-blue);">-</p>
+            </div>
+            <div class="card">
+                <h3><i class="fas fa-camera"></i> Dernière Capture</h3>
+                <img id="last-capture" src="" class="capture-preview" style="display: none;">
+                <p id="no-capture" style="color: #484f58; font-style: italic;">Aucune capture disponible</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PAGE 2: ANALYTIQUE -->
+<div id="page-analytique" class="page">
+    <div class="analytics-container">
+        <div class="analytics-top" style="grid-template-columns: repeat(5, 1fr);">
+            <div class="kpi-card">
+                <div class="kpi-value" id="kpi-total">-</div>
+                <div class="kpi-label">Total Alertes</div>
+            </div>
+            <div class="kpi-card" style="border-color: #58a6ff;">
+                <div class="kpi-value" id="kpi-today" style="color:#58a6ff;">-</div>
+                <div class="kpi-label">Aujourd'hui</div>
+            </div>
+            <div class="kpi-card" style="border-color: #a371f7;">
+                <div class="kpi-value" id="kpi-week" style="color:#a371f7;">-</div>
+                <div class="kpi-label">Cette Semaine</div>
+            </div>
+            <div class="kpi-card green">
+                <div class="kpi-value" id="kpi-conf">-</div>
+                <div class="kpi-label">Confiance Moyenne</div>
+            </div>
+            <div class="kpi-card red">
+                <div class="kpi-value" id="kpi-last">-</div>
+                <div class="kpi-label">Dernière Alerte</div>
+            </div>
+        </div>
+        <div class="charts-row">
+            <div class="chart-card">
+                <h3><i class="fas fa-chart-line" style="color: var(--accent-blue);"></i> Alertes par Heure</h3>
+                <canvas id="chartTime"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3><i class="fas fa-chart-bar" style="color: #3fb950;"></i> Alertes par Device</h3>
+                <canvas id="chartDevice"></canvas>
+            </div>
+        </div>
+        <div class="table-card">
+            <h3>
+                <i class="fas fa-list"></i> Historique des Alertes
+                <small style="color:#484f58; font-size:0.75rem; font-weight:normal; margin-left:8px;">
+                    (cliquez sur une ligne pour voir la capture)
+                </small>
+                <button class="refresh-btn" onclick="loadAnalytics()">
+                    <i class="fas fa-rotate-right"></i> Actualiser
+                </button>
+            </h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Timestamp</th>
+                        <th>Device</th>
+                        <th>Objet</th>
+                        <th>Confiance</th>
+                        <th>Capture</th>
+                    </tr>
+                </thead>
+                <tbody id="alerts-table">
+                    <tr><td colspan="6" style="text-align:center; color:#484f58;">Chargement...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateClock() {
+    document.getElementById('clock').innerText = new Date().toLocaleString('fr-FR');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function showPage(page, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    btn.classList.add('active');
+    if (page === 'analytique') loadAnalytics();
+}
+
+setInterval(function() {
+    fetch('/get_status').then(r => r.json()).then(data => {
+        document.getElementById('total-count').innerText = data.total;
+        document.getElementById('last-time').innerText = data.time;
+        document.getElementById('conf-score').innerText = data.score + '%';
+        const badge = document.getElementById('status-badge');
+        const stext = document.getElementById('status-text');
+        const captureImg = document.getElementById('last-capture');
+        const noCap = document.getElementById('no-capture');
+        if (data.movement) {
+            badge.className = "status-badge danger";
+            stext.innerText = "INTRUSION DÉTECTÉE";
+            captureImg.src = "/static/captures/latest.jpg?t=" + Date.now();
+            captureImg.style.display = "block";
+            noCap.style.display = "none";
+        } else {
+            badge.className = "status-badge safe";
+            stext.innerText = "SÉCURISÉ";
+        }
+    }).catch(() => {});
+}, 500);
+
+function openModal(imageUrl, info) {
+    document.getElementById('modalImg').src = imageUrl;
+    document.getElementById('modalInfo').innerText = info;
+    document.getElementById('imgModal').classList.add('open');
+}
+function closeModal(e) {
+    if (e.target === document.getElementById('imgModal')) {
+        document.getElementById('imgModal').classList.remove('open');
+    }
+}
+
+let chartTime = null, chartDevice = null;
+
+function loadAnalytics() {
+    fetch('/api/historique').then(r => r.json()).then(data => {
+        if (!data.length) return;
+
+        document.getElementById('kpi-total').innerText = data.length;
+        const avgConf = (data.reduce((s, a) => s + a.confidence, 0) / data.length * 100).toFixed(0) + '%';
+        document.getElementById('kpi-conf').innerText = avgConf;
+        document.getElementById('kpi-last').innerText = data[0].timestamp.slice(11, 16);
+
+        const today = new Date().toISOString().slice(0, 10);
+        const todayCount = data.filter(a => a.timestamp.slice(0, 10) === today).length;
+        document.getElementById('kpi-today').innerText = todayCount;
+
+        const now = new Date();
+        const weekAgo = new Date(now);
+        weekAgo.setDate(now.getDate() - 7);
+        const weekCount = data.filter(a => new Date(a.timestamp) >= weekAgo).length;
+        document.getElementById('kpi-week').innerText = weekCount;
+
+        const byHour = {};
+        data.forEach(a => {
+            const h = a.timestamp.slice(11, 13) + 'h';
+            byHour[h] = (byHour[h] || 0) + 1;
+        });
+        const hours = Object.keys(byHour).sort();
+        if (chartTime) chartTime.destroy();
+        chartTime = new Chart(document.getElementById('chartTime'), {
+            type: 'line',
+            data: {
+                labels: hours,
+                datasets: [{
+                    label: 'Alertes',
+                    data: hours.map(h => byHour[h]),
+                    borderColor: '#58a6ff',
+                    backgroundColor: 'rgba(88,166,255,0.1)',
+                    fill: true, tension: 0.4,
+                    pointBackgroundColor: '#58a6ff'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } },
+                    y: { ticks: { color: '#8b949e', stepSize: 1 }, grid: { color: '#21262d' } }
+                }
+            }
+        });
+
+        const byDevice = {};
+        data.forEach(a => { byDevice[a.device_id] = (byDevice[a.device_id] || 0) + 1; });
+        const devices = Object.keys(byDevice);
+        if (chartDevice) chartDevice.destroy();
+        chartDevice = new Chart(document.getElementById('chartDevice'), {
+            type: 'bar',
+            data: {
+                labels: devices,
+                datasets: [{
+                    label: 'Alertes',
+                    data: devices.map(d => byDevice[d]),
+                    backgroundColor: 'rgba(63,185,80,0.7)',
+                    borderColor: '#3fb950',
+                    borderWidth: 1, borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } },
+                    y: { ticks: { color: '#8b949e', stepSize: 1 }, grid: { color: '#21262d' } }
+                }
+            }
+        });
+
+        const tbody = document.getElementById('alerts-table');
+        tbody.innerHTML = data.slice(0, 50).map(a => {
+            const conf = a.confidence * 100;
+            const cls = conf >= 80 ? 'conf-high' : conf >= 60 ? 'conf-mid' : 'conf-low';
+            const hasImg = a.image_url && a.image_url !== '';
+            return `<tr onclick="rowClick(this, '${a.image_url}', '${a.timestamp} — ${a.device_id} — ${a.objet}')">
+                <td style="color:#8b949e;">${a.id}</td>
+                <td style="font-family:monospace;">${a.timestamp}</td>
+                <td><i class="fas fa-camera" style="color:var(--accent-blue);margin-right:6px;"></i>${a.device_id}</td>
+                <td>${a.objet}</td>
+                <td><span class="conf-badge ${cls}">${conf.toFixed(0)}%</span></td>
+                <td>${hasImg ? '<i class="fas fa-image" style="color:var(--accent-blue);"></i>' : '<span style="color:#484f58;">—</span>'}</td>
+            </tr>`;
+        }).join('');
+
+    }).catch(() => {
+        document.getElementById('alerts-table').innerHTML =
+            '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur de chargement</td></tr>';
+    });
+}
+
+function rowClick(row, imageUrl, info) {
+    document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('selected'));
+    row.classList.add('selected');
+    if (imageUrl && imageUrl !== 'None' && imageUrl !== '') {
+        openModal(imageUrl, info);
+    }
+}
+</script>
+</body>
+</html>
