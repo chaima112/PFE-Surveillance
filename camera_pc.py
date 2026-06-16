@@ -15,8 +15,10 @@ MQTT_PORT   = 8883
 TOPIC       = f"devices/{DEVICE_ID}/messages/events/"
 USERNAME    = f"{IOTHUB_FQDN}/{DEVICE_ID}/?api-version=2021-04-12"
 FLASK_URL   = "http://51.124.122.77:5000"
-BLOB_CONN   = "DefaultEndpointsProtocol=https;AccountName=pfestorage2026;AccountKey=sEJ8JGcdVQ437uLVXiwDNgh44yWN2agw4mk1RvVJVouPvYFRjfjA/GS3gplpId39k2uB0h1DdDlv+AStyYktyg==;EndpointSuffix=core.windows.net"
-
+import os
+from dotenv import load_dotenv
+load_dotenv()
+BLOB_CONN = os.environ.get("AzureBlobStorageConnectionString")
 def generate_sas(uri, key, expiry=86400):
     ttl = int(time.time()) + expiry
     uri_encoded = urllib.parse.quote_plus(uri)
