@@ -74,15 +74,7 @@ def sauvegarder_alerte(device_id, objet, confidence, image_url):
     conn.commit()
     conn.close()
 
-def sauvegarder_panne(type_panne, source, description):
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('''
-        INSERT INTO pannes (type, source, description)
-        VALUES (?, ?, ?)
-    ''', (type_panne, source, description))
-    conn.commit()
-    conn.close()
+
 
 init_db()
 
@@ -197,7 +189,6 @@ def index():
     return render_template('index.html')
 
 @app.route('/upload', methods=['POST'])
-@login_required
 def upload():
     if 'imageFile' in request.files:
         file = request.files['imageFile']
@@ -232,37 +223,6 @@ def get_status():
             "time": last_detection_time
         })
 
-@app.route('/api/historique', methods=['GET'])
-@login_required
-def get_historique():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('''
-        SELECT id, timestamp, device_id, objet, confidence, image_url
-        FROM alertes ORDER BY timestamp DESC LIMIT 50
-    ''')
-    rows = cursor.fetchall()
-    conn.close()
-    return jsonify([{
-        'id': r[0], 'timestamp': r[1], 'device_id': r[2],
-        'objet': r[3], 'confidence': r[4], 'image_url': r[5]
-    } for r in rows])
-
-@app.route('/api/pannes', methods=['GET'])
-@login_required
-def get_pannes():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('''
-        SELECT id, timestamp, type, source, description, statut
-        FROM pannes ORDER BY timestamp DESC LIMIT 50
-    ''')
-    rows = cursor.fetchall()
-    conn.close()
-    return jsonify([{
-        'id': r[0], 'timestamp': r[1], 'type': r[2],
-        'source': r[3], 'description': r[4], 'statut': r[5]
-    } for r in rows])
 
 @app.route('/api/dlq', methods=['GET'])
 @login_required

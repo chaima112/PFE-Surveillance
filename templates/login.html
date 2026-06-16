@@ -473,83 +473,39 @@
     }
     function closeModal() { document.getElementById('imgModal').classList.remove('open'); }
 
-    // Historique SQLite
-    async function loadHistorique() {
-        try {
-            const data = await fetch('/api/historique').then(r => r.json());
-            const tbody = document.getElementById('tbody-historique');
-            if (!data.length) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Aucune alerte</td></tr>';
-                return;
-            }
-            tbody.innerHTML = data.map(row => {
-                const confPct = (row.confidence * 100).toFixed(1);
-                const color = confPct >= 90 ? '#E24B4A' : confPct >= 70 ? '#EF9F27' : '#3B6D11';
-                return `<tr>
-                    <td style="text-align:center">${row.id}</td>
-                    <td>${row.timestamp}</td>
-                    <td style="text-align:center">${row.device_id}</td>
-                    <td style="text-align:center"><span style="background:#1f2937;padding:3px 8px;border-radius:4px">${row.objet}</span></td>
-                    <td style="text-align:center;color:${color};font-weight:bold">${confPct}%</td>
-                    <td style="text-align:center"><a href="${row.image_url}" target="_blank" style="color:#4F81BD">📷 Voir</a></td>
-                </tr>`;
-            }).join('');
-        } catch(e) {
-            document.getElementById('tbody-historique').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
-        }
-    }
-
+    
+                    
     // Dead Letter Queue
-    async function loadDLQ() {
-        try {
-            const data = await fetch('/api/dlq').then(r => r.json());
-            const tbody = document.getElementById('tbody-dlq');
-            if (!data.length) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#3fb950;">✅ Aucun message en erreur</td></tr>';
-                return;
-            }
-            tbody.innerHTML = data.map(row => `
-                <tr>
-                    <td>${row.timestamp}</td>
-                    <td style="text-align:center">${row.device_id}</td>
-                    <td style="color:#E24B4A">${row.description}</td>
-                    <td style="text-align:center"><button class="btn-small btn-danger" onclick="deleteDLQ('${row.RowKey}')">🗑️ Supprimer</button></td>
-                </tr>
-            `).join('');
-        } catch(e) {
-            document.getElementById('tbody-dlq').innerHTML = '<tr><td colspan="4" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
+    function loadDLQ() {
+    fetch('/api/dlq')
+    .then(r => r.json())
+    .then(data => {
+        const tbody = document.getElementById('tbody-dlq');
+        if (!data.length) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#8b949e;">Aucun message en erreur ✅</td></tr>';
+            return;
         }
-    }
-
+        tbody.innerHTML = data.map(e => `<tr>
+            <td style="font-family:monospace;">${e.timestamp}</td>
+            <td>${e.device_id}</td>
+            <td style="color:#f85149;">${e.description}</td>
+            <td><button class="btn-small btn-danger">Supprimer</button></td>
+        </tr>`).join('');
+    })
+    .catch(() => {
+        document.getElementById('tbody-dlq').innerHTML = 
+            '<tr><td colspan="4" style="text-align:center;color:#da3633;">Erreur de chargement</td></tr>';
+    });
+}
     async function deleteDLQ(rowKey) {
         if (!confirm('Supprimer ce message de la Dead Letter Queue ?')) return;
         await fetch(`/api/dlq/${rowKey}`, { method: 'DELETE' });
         loadDLQ();
     }
 
-    // Pannes
-    async function loadPannes() {
-        try {
-            const data = await fetch('/api/pannes').then(r => r.json());
-            const tbody = document.getElementById('tbody-pannes');
-            if (!data.length) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#3fb950;">✅ Aucune panne enregistrée</td></tr>';
-                return;
-            }
-            tbody.innerHTML = data.map(row => `
-                <tr>
-                    <td style="text-align:center">${row.id}</td>
-                    <td style="font-family:monospace;">${row.timestamp}</td>
-                    <td><span style="background:#1f2937;padding:3px 8px;border-radius:4px;">${row.type}</span></td>
-                    <td>${row.source}</td>
-                    <td style="color:#8b949e;font-size:0.85rem;">${row.description || '-'}</td>
-                    <td><span class="${row.statut === 'actif' ? 'statut-actif' : 'statut-resolu'}">${row.statut === 'actif' ? '🔴 Actif' : '✅ Résolu'}</span></td>
-                </tr>
-            `).join('');
-        } catch(e) {
-            document.getElementById('tbody-pannes').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#da3633;">Erreur chargement</td></tr>';
-        }
-    }
+    
+    
+    
 
     // Rafraîchissement auto toutes les 30s
     setInterval(() => {
